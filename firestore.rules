@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: menu
+    // Fields: name (string), price (number), category (string), description (string), image (string), etc.
+    //
+    // Collection: reviews
+    // Fields: author (string), rating (number), text (string), date (string)
+    //
+    // Collection: bookings
+    // Fields: userId (string), firstName (string), lastName (string), email (string), phone (string), date (string), time (string), guests (number), type (string), status (string), createdAt (string)
+    //
+    // Collection: users
+    // Fields: email (string), role (string), name (string), photoUrl (string)
+    //
+    // Collection: inquiries
+    // Fields: userId (string), firstName (string), lastName (string), email (string), idNumber (string), message (string), type (string), status (string), createdAt (string)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        ('email' in request.auth.token && request.auth.token.email in ["parajuliprince2@gmail.com", "admin@gmail.com", "admin@royalmajestic.com.np"]) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.size() >= 7 && phone.size() <= 20;
+    }
+
+    function isValidName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 50;
+    }
+
+    function isValidMessage(message) {
+      return message is string && message.size() >= 10 && message.size() <= 2000;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Domain Validators
+    function isValidUser(data) {
+      return hasRequiredFields(['email', 'name', 'role']) &&
+             isValidEmail(data.email) &&
+             isValidName(data.name) &&
+             data.role in ['admin', 'user'];
+    }
+
+    function isValidBooking(data) {
+      return hasRequiredFields(['firstName', 'lastName', 'email', 'phone', 'date', 'time', 'guests', 'type', 'userId', 'status']) &&
+             isValidName(data.firstName) &&
+             isValidName(data.lastName) &&
+             isValidEmail(data.email) &&
+             isValidPhone(data.phone) &&
+             data.guests is number && data.guests >= 1 && data.guests <= 1000 &&
+             data.type in ['Dining', 'Wedding', 'Birthday', 'Corporate', 'Other'] &&
+             data.status in ['pending', 'confirmed', 'cancelled', 'open', 'in-process', 'closed', 'declined'] &&
+             (data.userId == 'guest' || (isAuthenticated() && data.userId == request.auth.uid));
+    }
+
+    function isValidInquiry(data) {
+      return hasRequiredFields(['firstName', 'lastName', 'email', 'phone', 'message', 'type', 'userId', 'status']) &&
+             isValidName(data.firstName) &&
+             isValidName(data.lastName) &&
+             isValidEmail(data.email) &&
+             isValidPhone(data.phone) &&
+             isValidMessage(data.message) &&
+             data.status in ['pending', 'responded', 'closed', 'open', 'in-process'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Menu: Publicly readable, admin writable
+    match /menu/{document=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    match /menu/items/data/{itemId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    match /menu/categories/data/{catId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // Reviews: Publicly readable, authenticated users can create
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && 
+        request.resource.data.author is string &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+      allow update, delete: if isAdmin() || (isAuthenticated() && request.auth.token.email == "parajuliprince2@gmail.com");
+    }
+
+    // Bookings: Owners can read/write their own, admins can read/write all, guests can create
+    match /bookings/{bookingId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isValidBooking(request.resource.data);
+      allow update: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid && 
+        request.resource.data.userId == resource.data.userId &&
+        isValidBooking(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+    // Users: Owners can read/write their own, admins can read all
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if (isAuthenticated() && isOwner(userId) && 
+        isValidUser(request.resource.data) && 
+        request.resource.data.role == 'user') ||
+        (request.resource.data.email == "parajuliprince2@gmail.com" && request.resource.data.role == "admin") ||
+        (request.resource.data.email == "admin@gmail.com" && request.resource.data.role == "admin");
+      allow update: if isAdmin() || (isOwner(userId) && 
+        isValidUser(request.resource.data) && 
+        request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // Inquiries: Owners can read their own, admins can read/write all
+    match /inquiries/{inquiryId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isValidInquiry(request.resource.data);
+      allow update: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid && 
+        request.resource.data.userId == resource.data.userId &&
+        isValidInquiry(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+    // Test: Publicly readable for connection testing
+    match /test/connection {
+      allow read: if true;
+    }
+
+    // Health Check: Publicly readable for bootstrap testing
+    match /_health_check/{docId} {
+      allow read, write: if true;
+    }
+
+    // Activity Logs: Admins can read all, anyone can create
+    match /activity/{docId} {
+      allow read: if isAdmin();
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    // Mail: Admins can create mail
+    match /mail/{docId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A dish on the restaurant menu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "category": { "type": "string" },
+        "image": { "type": "string" },
+        "ingredients": { "type": "array", "items": { "type": "string" } },
+        "calories": { "type": "number" },
+        "chefTips": { "type": "string" },
+        "spiceLevel": { "type": "string", "enum": ["Mild", "Medium", "Hot"] },
+        "isChefSpecial": { "type": "boolean" }
+      },
+      "required": ["name", "price", "category"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A table reservation or event booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "time": { "type": "string", "format": "time" },
+        "guests": { "type": "number" },
+        "type": { "type": "string", "enum": ["Dining", "Wedding", "Birthday", "Corporate", "Other"] },
+        "specialRequests": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["firstName", "lastName", "email", "date", "time", "guests"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the application.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "password": { "type": "string", "description": "Hashed password for custom auth." },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "name": { "type": "string" },
+        "photoUrl": { "type": "string" }
+      },
+      "required": ["email", "role"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "A customer review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "author": { "type": "string" },
+        "rating": { "type": "number" },
+        "text": { "type": "string" },
+        "date": { "type": "string", "format": "date" }
+      },
+      "required": ["author", "rating", "text"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "A specific event inquiry for Wedding or Corporate.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "idNumber": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "responded"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["firstName", "lastName", "email", "idNumber", "message"]
+    }
+  },
+  "firestore": {
+    "/menu": {
+      "schema": "MenuItem",
+      "description": "Collection of menu items."
+    },
+    "/bookings": {
+      "schema": "Booking",
+      "description": "Collection of table reservations."
+    },
+    "/users": {
+      "schema": "User",
+      "description": "Collection of user profiles."
+    },
+    "/reviews": {
+      "schema": "Review",
+      "description": "Collection of customer reviews."
+    },
+    "/inquiries": {
+      "schema": "Inquiry",
+      "description": "Collection of event inquiries."
+    }
+  }
+}
